@@ -45,7 +45,7 @@
 
     <el-card shadow="never" class="block">
       <template #header>开发进度</template>
-      <el-steps :active="1" finish-status="success" align-center>
+      <el-steps :active="2" finish-status="success" align-center>
         <el-step title="Day 1" description="需求 · 数据库 · 后端骨架 · 前端骨架" />
         <el-step title="Day 2" description="日/周/月视图" />
         <el-step title="Day 3" description="列表视图与批量操作" />
@@ -58,7 +58,7 @@
         :closable="false"
         show-icon
         title="后端已连通"
-        :description="`共 ${categories.length} 个分类、${totalTasks} 条任务，数据来自 MySQL 实时查询。日历视图将在 Day 2 接入。`"
+        :description="`共 ${categories.length} 个分类、${totalTasks} 条任务，数据来自 MySQL 实时查询。日/周/月三视图已在「日历视图」页上线。`"
       />
     </el-card>
   </div>
@@ -68,6 +68,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { listCategories } from '@/api/category'
 import { listTasks } from '@/api/task'
+import { toLocalISO, weekBounds } from '@/utils/datetime'
 
 const loading = ref(false)
 const categories = ref([])
@@ -100,14 +101,6 @@ function fmt(date) {
   return `${m}-${d}`
 }
 
-function weekBounds() {
-  const now = new Date()
-  const day = now.getDay() === 0 ? 7 : now.getDay()
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (day - 1), 0, 0, 0)
-  const end = new Date(start.getTime() + 7 * 24 * 3600 * 1000 - 1000)
-  return { start, end }
-}
-
 function formatTime(value) {
   if (!value) return ''
   return value.replace('T', ' ').slice(0, 16)
@@ -128,8 +121,8 @@ async function load() {
     const [cats, week, all] = await Promise.all([
       listCategories(),
       listTasks({
-        start: start.toISOString(),
-        end: end.toISOString(),
+        start: toLocalISO(start),
+        end: toLocalISO(end),
         sort_by: 'start_time',
         order: 'asc',
         size: 200

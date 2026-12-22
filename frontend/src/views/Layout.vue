@@ -12,7 +12,7 @@
           <span>日历视图</span>
         </el-menu-item>
       </el-menu>
-      <div class="aside-footer">实践周 · Day 1 骨架</div>
+      <div class="aside-footer">实践周 · Day 2 日历视图</div>
     </el-aside>
 
     <el-container>

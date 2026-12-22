@@ -26,7 +26,7 @@ const routes = [
       {
         path: 'calendar',
         name: 'Calendar',
-        component: () => import('@/views/CalendarPlaceholder.vue'),
+        component: () => import('@/views/Calendar.vue'),
         meta: { title: '日历视图' }
       }
     ]

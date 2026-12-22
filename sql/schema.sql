@@ -77,3 +77,18 @@ CREATE TABLE tasks (
         REFERENCES categories (id) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT chk_task_time CHECK (end_time >= start_time)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '日程任务';
+
+-- ============================================================
+-- 智能体对话历史表（Day4 新增）
+-- 保存多轮对话上下文，按用户隔离
+-- ============================================================
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '消息ID',
+  user_id INT NOT NULL COMMENT '所属用户',
+  role VARCHAR(16) NOT NULL COMMENT '角色：user / assistant',
+  content TEXT NOT NULL COMMENT '消息内容',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (id),
+  KEY idx_chat_user_time (user_id, created_at),
+  CONSTRAINT fk_chat_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能体对话历史';

@@ -14,7 +14,7 @@ pydantic-settings==2.16.4
 python-multipart==0.0.37
 
 # ===== 智能体模块（Day4 启用后取消注释）=====
-# langchain==0.3.27
-# langchain-core==0.3.72
-# langchain-openai==0.3.28
+langchain==0.3.27
+langchain-core==0.3.72
+langchain-openai==0.3.28
 # langchain-community==0.3.27

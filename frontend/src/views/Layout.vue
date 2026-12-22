@@ -19,8 +19,12 @@
           <el-icon><CollectionTag /></el-icon>
           <span>分类管理</span>
         </el-menu-item>
+        <el-menu-item index="/assistant">
+          <el-icon><ChatDotRound /></el-icon>
+          <span>智能助手</span>
+        </el-menu-item>
       </el-menu>
-      <div class="aside-footer">实践周 · Day 3 列表与分类</div>
+      <div class="aside-footer">实践周 · Day 4 智能体</div>
     </el-aside>
 
     <el-container>
@@ -51,7 +55,7 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, Calendar, CollectionTag, DataLine, List } from '@element-plus/icons-vue'
+import { ArrowDown, Calendar, ChatDotRound, CollectionTag, DataLine, List } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()

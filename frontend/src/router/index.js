@@ -40,6 +40,12 @@ const routes = [
         name: 'CategoryManage',
         component: () => import('@/views/CategoryManage.vue'),
         meta: { title: '分类管理' }
+      },
+      {
+        path: 'assistant',
+        name: 'Assistant',
+        component: () => import('@/views/Assistant.vue'),
+        meta: { title: '智能助手' }
       }
     ]
   },

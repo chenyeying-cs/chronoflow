@@ -92,7 +92,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import FullCalendar from '@fullcalendar/vue3'
@@ -101,12 +101,15 @@ import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import zhCnLocale from '@fullcalendar/core/locales/zh-cn'
 
+import { useRoute } from 'vue-router'
+
 import TaskFormDialog from '@/components/TaskFormDialog.vue'
 import { listCategories } from '@/api/category'
 import { deleteTask, listTasks, updateTask, updateTaskStatus } from '@/api/task'
 import { addMinutes, formatDateTime, toLocalISO } from '@/utils/datetime'
 
 const calendarRef = ref(null)
+const route = useRoute()
 const viewType = ref('timeGridWeek')
 const rangeTitle = ref('')
 const categories = ref([])
@@ -352,6 +355,13 @@ onMounted(async () => {
     visibleIds.value = categories.value.map((item) => item.id)
   } catch (error) {
     // 统一提示
+  }
+
+  // 支持 /assistant 结果卡片跳转：?date=YYYY-MM-DD 定位到当天
+  const target = route.query.date
+  if (target) {
+    await nextTick()
+    api()?.gotoDate(String(target))
   }
 })
 </script>

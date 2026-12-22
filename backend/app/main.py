@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, categories, tasks
+from app.api.routes import agent, auth, categories, tasks
 from app.core.config import settings
 from app.core.database import check_connection
 from app.core.exceptions import register_exception_handlers, success
@@ -49,6 +49,7 @@ api_router = APIRouter(prefix=settings.API_PREFIX)
 api_router.include_router(auth.router)
 api_router.include_router(categories.router)
 api_router.include_router(tasks.router)
+api_router.include_router(agent.router)
 
 
 @api_router.get("/health", tags=["系统"], summary="健康检查")

@@ -28,6 +28,18 @@ const routes = [
         name: 'Calendar',
         component: () => import('@/views/Calendar.vue'),
         meta: { title: '日历视图' }
+      },
+      {
+        path: 'tasks',
+        name: 'TaskList',
+        component: () => import('@/views/TaskList.vue'),
+        meta: { title: '任务列表' }
+      },
+      {
+        path: 'categories',
+        name: 'CategoryManage',
+        component: () => import('@/views/CategoryManage.vue'),
+        meta: { title: '分类管理' }
       }
     ]
   },

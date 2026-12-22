@@ -11,8 +11,16 @@
           <el-icon><Calendar /></el-icon>
           <span>日历视图</span>
         </el-menu-item>
+        <el-menu-item index="/tasks">
+          <el-icon><List /></el-icon>
+          <span>任务列表</span>
+        </el-menu-item>
+        <el-menu-item index="/categories">
+          <el-icon><CollectionTag /></el-icon>
+          <span>分类管理</span>
+        </el-menu-item>
       </el-menu>
-      <div class="aside-footer">实践周 · Day 2 日历视图</div>
+      <div class="aside-footer">实践周 · Day 3 列表与分类</div>
     </el-aside>
 
     <el-container>
@@ -43,7 +51,7 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, Calendar, DataLine } from '@element-plus/icons-vue'
+import { ArrowDown, Calendar, CollectionTag, DataLine, List } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()

@@ -54,6 +54,8 @@ mysql -u root -p < sql/seed.sql
 
 ### 2. 启动后端
 
+双击项目根目录的 `start-backend.bat`，或在命令行执行：
+
 ```powershell
 cd backend
 .\.venv\Scripts\Activate.ps1        # 首次：py -3.12 -m venv .venv
@@ -65,6 +67,8 @@ python run.py
 - 健康检查：<http://127.0.0.1:8000/api/health>
 
 ### 3. 启动前端
+
+双击 `start-frontend.bat`，或执行：
 
 ```powershell
 cd frontend

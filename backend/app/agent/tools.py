@@ -83,7 +83,12 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
         if category:
             conditions.append(Task.category.has(Category.name == category.strip()))
         if status:
-            conditions.append(Task.status == status.strip())
+            wanted = [part.strip() for part in status.replace("，", ",").split(",") if part.strip()]
+            # 支持「未完成」这类反向条件，避免模型为了排除已完成而多查一次
+            if any(part in ("未完成", "未结束") for part in wanted):
+                conditions.append(Task.status != "已完成")
+            else:
+                conditions.append(Task.status.in_(wanted))
         if priority:
             conditions.append(Task.priority == priority.strip())
         if keyword:
@@ -174,7 +179,8 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
             name="query_tasks",
             description=(
                 "查询任务列表。支持时间区间 start/end（YYYY-MM-DD）、分类名称 category、"
-                "状态 status（待办/进行中/已完成）、优先级 priority（高/中/低）和关键词 keyword，"
+                "状态 status（待办/进行中/已完成，多个用逗号分隔，传「未完成」表示排除已完成）、"
+                "优先级 priority（高/中/低）和关键词 keyword，"
                 "返回任务明细与按状态、优先级、分类的统计。"
             ),
         ),

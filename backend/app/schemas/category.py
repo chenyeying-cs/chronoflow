@@ -29,6 +29,10 @@ class CategoryUpdate(BaseModel):
     sort_order: int | None = Field(default=None, ge=0, le=9999)
 
 
+class CategoryReorderIn(BaseModel):
+    ids: list[int] = Field(min_length=1, description="按展示顺序排列的分类 ID 列表")
+
+
 class CategoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -39,6 +43,8 @@ class CategoryOut(BaseModel):
     sort_order: int = 0
     created_at: datetime | None = None
     task_count: int = 0
+    week_task_count: int = 0
+    week_done_count: int = 0
 
 
 class CategoryBrief(BaseModel):

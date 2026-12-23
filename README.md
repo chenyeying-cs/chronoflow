@@ -50,7 +50,7 @@ mysql -u root -p < sql/schema.sql
 mysql -u root -p < sql/seed.sql
 ```
 
-执行完成后应有 `users`、`categories`、`tasks` 三张表，`demo` 账号带 4 个分类、14 条任务。
+执行完成后应有 `users`、`categories`、`tasks` 三张表，`demo` 账号带 5 个分类（工作、学习、考试、个人、其他）、14 条任务。
 
 ### 2. 启动后端
 

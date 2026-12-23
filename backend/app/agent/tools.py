@@ -52,6 +52,7 @@ def _task_brief(task: Task) -> dict:
         "category_color": task.category.color if task.category else "#909399",
         "priority": task.priority,
         "status": task.status,
+        "location": task.location or "",
         "description": task.description or "",
     }
 
@@ -65,13 +66,14 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
         category: str = "",
         status: str = "",
         priority: str = "",
+        location: str = "",
         keyword: str = "",
     ) -> str:
         """查询当前用户的任务，返回任务列表与统计。
 
         start/end：时间区间，格式 YYYY-MM-DD 或 YYYY-MM-DD HH:MM，留空表示不限；
         category：分类名称，如 工作、学习；status：待办/进行中/已完成；
-        priority：高/中/低；keyword：标题或描述的关键词。
+        priority：高/中/低；location：地点关键词；keyword：标题、地点或描述的关键词。
         """
         conditions = [Task.user_id == user.id]
         start_dt = _parse_dt(start)
@@ -91,9 +93,13 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
                 conditions.append(Task.status.in_(wanted))
         if priority:
             conditions.append(Task.priority == priority.strip())
+        if location:
+            conditions.append(Task.location.like(f"%{location.strip()}%"))
         if keyword:
             like = f"%{keyword.strip()}%"
-            conditions.append(Task.title.like(like) | Task.description.like(like))
+            conditions.append(
+                Task.title.like(like) | Task.description.like(like) | Task.location.like(like)
+            )
 
         rows = db.scalars(
             select(Task).where(*conditions).order_by(Task.start_time.asc()).limit(_MAX_ITEMS)
@@ -132,12 +138,13 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
         end_time: str = "",
         category: str = "",
         priority: str = "中",
+        location: str = "",
         description: str = "",
     ) -> str:
         """新建一条任务。
 
         title 必填；start_time 格式 YYYY-MM-DD HH:MM；
-        end_time 留空则默认 1 小时；category 传分类名称；priority 高/中/低。
+        end_time 留空则默认 1 小时；category 传分类名称；priority 高/中/低；location 传地点。
         """
         start_dt = _parse_dt(start_time)
         if not start_dt:
@@ -158,6 +165,7 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
             category_id=category_id,
             title=title.strip()[:200],
             description=description or None,
+            location=location.strip()[:200] or None,
             start_time=start_dt,
             end_time=end_dt,
             priority=priority if priority in ("高", "中", "低") else "中",
@@ -168,9 +176,15 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
         db.refresh(task)
         return json.dumps({"ok": True, "task": _task_brief(task)}, ensure_ascii=False)
 
-    def count_tasks(start: str = "", end: str = "", category: str = "", status: str = "", priority: str = "") -> str:
+    def count_tasks(
+        start: str = "", end: str = "", category: str = "", status: str = "", priority: str = "", location: str = ""
+    ) -> str:
         """按条件统计任务数量，回答「这周有多少个任务」「完成了几个」这类问题时使用。"""
-        payload = json.loads(query_tasks(start=start, end=end, category=category, status=status, priority=priority))
+        payload = json.loads(
+            query_tasks(
+                start=start, end=end, category=category, status=status, priority=priority, location=location
+            )
+        )
         return json.dumps(payload["stats"], ensure_ascii=False)
 
     return [
@@ -180,14 +194,14 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
             description=(
                 "查询任务列表。支持时间区间 start/end（YYYY-MM-DD）、分类名称 category、"
                 "状态 status（待办/进行中/已完成，多个用逗号分隔，传「未完成」表示排除已完成）、"
-                "优先级 priority（高/中/低）和关键词 keyword，"
+                "优先级 priority（高/中/低）、地点 location 和关键词 keyword（含地点），"
                 "返回任务明细与按状态、优先级、分类的统计。"
             ),
         ),
         StructuredTool.from_function(
             func=count_tasks,
             name="count_tasks",
-            description="只统计任务数量，参数同 query_tasks，返回按状态/优先级/分类的计数。",
+            description="只统计任务数量，参数同 query_tasks（含 location），返回按状态/优先级/分类的计数。",
         ),
         StructuredTool.from_function(
             func=list_categories,
@@ -197,6 +211,6 @@ def build_tools(db: Session, user: User) -> list[StructuredTool]:
         StructuredTool.from_function(
             func=create_task,
             name="create_task",
-            description="新建一条任务。需要 title、start_time（YYYY-MM-DD HH:MM），可附 end_time、category、priority、description。",
+            description="新建一条任务。需要 title、start_time（YYYY-MM-DD HH:MM），可附 end_time、category、priority、location、description。",
         ),
     ]

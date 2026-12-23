@@ -1,35 +1,42 @@
 <template>
   <el-container class="layout">
-    <el-aside width="210px" class="aside">
-      <div class="logo">📅 智能日程</div>
-      <el-menu :default-active="activeMenu" router class="menu">
-        <el-menu-item index="/">
-          <el-icon><DataLine /></el-icon>
-          <span>概览</span>
-        </el-menu-item>
-        <el-menu-item index="/calendar">
-          <el-icon><Calendar /></el-icon>
-          <span>日历视图</span>
-        </el-menu-item>
-        <el-menu-item index="/tasks">
-          <el-icon><List /></el-icon>
-          <span>任务列表</span>
-        </el-menu-item>
-        <el-menu-item index="/categories">
-          <el-icon><CollectionTag /></el-icon>
-          <span>分类管理</span>
-        </el-menu-item>
-        <el-menu-item index="/assistant">
-          <el-icon><ChatDotRound /></el-icon>
-          <span>智能助手</span>
-        </el-menu-item>
+    <el-aside v-if="!isMobile" width="180px" class="aside">
+      <div class="logo"><el-icon class="logo-icon"><Calendar /></el-icon><span>智能日程</span></div>
+      <el-menu :default-active="activeMenu" router class="menu" @select="drawerVisible = false">
+        <el-menu-item-group v-for="group in menuGroups" :key="group.title" :title="group.title">
+          <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
+          </el-menu-item>
+        </el-menu-item-group>
       </el-menu>
-      <div class="aside-footer">实践周 · Day 4 智能体</div>
     </el-aside>
+
+    <el-drawer
+      v-if="isMobile"
+      v-model="drawerVisible"
+      direction="ltr"
+      size="220px"
+      :with-header="false"
+      class="mobile-drawer"
+    >
+      <div class="logo"><el-icon class="logo-icon"><Calendar /></el-icon><span>智能日程</span></div>
+      <el-menu :default-active="activeMenu" router class="menu" @select="drawerVisible = false">
+        <el-menu-item-group v-for="group in menuGroups" :key="group.title" :title="group.title">
+          <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
+          </el-menu-item>
+        </el-menu-item-group>
+      </el-menu>
+    </el-drawer>
 
     <el-container>
       <el-header class="header">
-        <span class="page-title">{{ route.meta.title || '' }}</span>
+        <div class="header-left">
+          <el-button v-if="isMobile" link :icon="Menu" class="menu-btn" @click="drawerVisible = true" />
+          <span class="page-title">{{ route.meta.title || '' }}</span>
+        </div>
         <el-dropdown @command="handleCommand">
           <span class="user">
             {{ userStore.displayName }}
@@ -38,6 +45,7 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="profile">账号：{{ userStore.user?.username }}</el-dropdown-item>
+              <el-dropdown-item command="settings" divided>系统设置</el-dropdown-item>
               <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -52,10 +60,21 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, Calendar, ChatDotRound, CollectionTag, DataLine, List } from '@element-plus/icons-vue'
+import {
+  ArrowDown,
+  Calendar,
+  ChatDotRound,
+  CircleCheck,
+  CollectionTag,
+  DataLine,
+  List,
+  Menu,
+  PieChart,
+  Setting
+} from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -63,8 +82,42 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const activeMenu = computed(() => route.path)
+const isMobile = ref(window.innerWidth < 768)
+const drawerVisible = ref(false)
+
+const menuGroups = [
+  {
+    title: '日程',
+    items: [
+      { path: '/', label: '概览', icon: DataLine },
+      { path: '/calendar', label: '日历视图', icon: Calendar },
+      { path: '/tasks', label: '任务列表', icon: List },
+      { path: '/completed', label: '已完成', icon: CircleCheck }
+    ]
+  },
+  {
+    title: '管理',
+    items: [
+      { path: '/categories', label: '分类管理', icon: CollectionTag },
+      { path: '/statistics', label: '数据统计', icon: PieChart }
+    ]
+  },
+  {
+    title: '智能与系统',
+    items: [
+      { path: '/assistant', label: '智能助手', icon: ChatDotRound },
+      { path: '/settings', label: '设置', icon: Setting }
+    ]
+  }
+]
+
+function onResize() {
+  isMobile.value = window.innerWidth < 768
+  if (!isMobile.value) drawerVisible.value = false
+}
 
 function handleCommand(command) {
+  if (command === 'settings') router.push('/settings')
   if (command === 'logout') {
     userStore.logout()
     ElMessage.success('已退出登录')
@@ -73,8 +126,13 @@ function handleCommand(command) {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', onResize)
   // 刷新页面后补齐用户信息，令牌失效时由拦截器引导重新登录
   userStore.loadProfile().catch(() => {})
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
 })
 </script>
 
@@ -92,24 +150,60 @@ onMounted(() => {
 
 .logo {
   height: 56px;
-  line-height: 56px;
-  padding-left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 18px;
   font-size: 16px;
   font-weight: 600;
   color: #409eff;
   border-bottom: 1px solid #f2f6fc;
 }
 
+.logo-icon {
+  font-size: 19px;
+}
+
 .menu {
   border-right: none;
   flex: 1;
+  padding-top: 6px;
 }
 
-.aside-footer {
-  padding: 12px 20px;
-  font-size: 12px;
-  color: #c0c4cc;
-  border-top: 1px solid #f2f6fc;
+.menu :deep(.el-menu-item-group__title) {
+  padding: 8px 20px 2px;
+  font-size: 11px;
+  color: #a8abb2;
+}
+
+.menu :deep(.el-menu-item) {
+  height: 40px;
+  line-height: 40px;
+  margin: 2px 10px;
+  border-radius: 6px;
+}
+
+.menu :deep(.el-menu-item.is-active) {
+  position: relative;
+  background: #ecf5ff;
+  font-weight: 600;
+}
+
+.menu :deep(.el-menu-item.is-active)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--app-primary);
+}
+
+.mobile-drawer :deep(.el-drawer__body) {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .header {
@@ -119,6 +213,17 @@ onMounted(() => {
   justify-content: space-between;
   background: #fff;
   border-bottom: 1px solid #ebeef5;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-btn {
+  font-size: 18px;
+  padding: 6px;
 }
 
 .page-title {
@@ -136,7 +241,13 @@ onMounted(() => {
 }
 
 .main {
-  padding: 20px;
+  padding: 16px;
   overflow-y: auto;
+}
+
+@media (max-width: 767px) {
+  .main {
+    padding: 10px;
+  }
 }
 </style>

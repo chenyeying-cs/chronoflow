@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # 应用
     APP_NAME: str = "智能日程管理系统"
     APP_VERSION: str = "0.1.0"
+    HOST: str = "127.0.0.1"
     DEBUG: bool = True
     API_PREFIX: str = "/api"
     CORS_ORIGINS: list[str] = [

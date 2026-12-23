@@ -31,6 +31,7 @@ EXTRACT_PROMPT = """你是任务抽取助手。从用户给出的文本中识别
     "end_time": "YYYY-MM-DD HH:MM:SS",
     "category": "分类名",
     "priority": "高/中/低",
+    "location": "地点，如会议室 A301、图书馆 3F、线上；未提及时填 null",
     "description": "来自原文的补充信息"
   }}
 ]
@@ -42,6 +43,7 @@ EXTRACT_PROMPT = """你是任务抽取助手。从用户给出的文本中识别
 4. category 只能从以下分类中选择：{categories}；实在不合适填「其他」。
 5. priority 未提及时填「中」；「紧急/重要/尽快」填「高」。
 6. 「记得带/提前订票」这类提示并入对应任务的 description，不要单独成为一条。
+7. 识别原文中的地点（会议室、教室、场馆、线上等）填入 location，未提及则填 null。
 """
 
 _ALLOWED_PRIORITIES = ("高", "中", "低")
@@ -119,6 +121,7 @@ def extract_tasks(db: Session, user: User, text: str) -> list[dict]:
 
         category = str(item.get("category") or "").strip()
         priority = str(item.get("priority") or "中").strip()
+        location = str(item.get("location") or "").strip()[:200]
         tasks.append(
             {
                 "title": title[:200],
@@ -127,6 +130,7 @@ def extract_tasks(db: Session, user: User, text: str) -> list[dict]:
                 "category": category or "其他",
                 "category_id": name_to_id.get(category),
                 "priority": priority if priority in _ALLOWED_PRIORITIES else "中",
+                "location": location or None,
                 "description": (str(item.get("description") or "").strip() or None),
             }
         )

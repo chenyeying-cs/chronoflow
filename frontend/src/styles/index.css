@@ -1,3 +1,14 @@
+:root {
+  --app-bg: #f5f7fa;
+  --app-surface: #ffffff;
+  --app-border: #ebeef5;
+  --app-radius: 8px;
+  --app-gap: 16px;
+  --app-text: #303133;
+  --app-muted: #909399;
+  --app-primary: #409eff;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -11,8 +22,8 @@ body,
 
 body {
   font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
-  color: #303133;
-  background-color: #f5f7fa;
+  color: var(--app-text);
+  background-color: var(--app-bg);
 }
 
 a {

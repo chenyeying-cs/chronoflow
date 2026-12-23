@@ -8,3 +8,4 @@ export const updateTaskStatus = (id, status) => request.patch(`/tasks/${id}/stat
 export const deleteTask = (id) => request.delete(`/tasks/${id}`)
 export const batchDeleteTasks = (ids) => request.post('/tasks/batch-delete', { ids })
 export const batchUpdateTasks = (data) => request.patch('/tasks/batch-update', data)
+export const restoreTasks = (items) => request.post('/tasks/restore', { items })

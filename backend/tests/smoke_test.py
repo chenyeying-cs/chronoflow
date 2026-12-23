@@ -62,7 +62,7 @@ def main() -> int:
     total += 1
     status, body = call("GET", "/categories")
     cats = body.get("data") or []
-    passed += check("分类列表", status == 200 and len(cats) == 4, f"-> {len(cats)} 个分类")
+    passed += check("分类列表", status == 200 and len(cats) == 5, f"-> {len(cats)} 个分类")
 
     total += 1
     status, body = call("GET", "/tasks")

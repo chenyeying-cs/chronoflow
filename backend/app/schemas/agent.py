@@ -20,6 +20,8 @@ class ChatMessageOut(BaseModel):
     id: int
     role: str
     content: str
+    tasks: list[dict] = Field(default_factory=list)
+    tool_calls: list[str] = Field(default_factory=list)
     created_at: datetime | None = None
 
 
@@ -34,6 +36,7 @@ class ExtractedTask(BaseModel):
     category: str | None = Field(default=None, description="分类名称，可能为空")
     category_id: int | None = None
     priority: str = Field(default="中")
+    location: str | None = Field(default=None, description="地点，可能为空")
     description: str | None = None
 
 

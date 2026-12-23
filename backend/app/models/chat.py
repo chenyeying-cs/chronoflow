@@ -20,6 +20,8 @@ class ChatMessage(Base):
     )
     role: Mapped[str] = mapped_column(String(16), nullable=False, comment="user / assistant")
     content: Mapped[str] = mapped_column(Text, nullable=False, comment="消息内容")
+    tasks_json: Mapped[str | None] = mapped_column(Text, nullable=True, comment="命中的任务列表(JSON)")
+    tool_calls_json: Mapped[str | None] = mapped_column(Text, nullable=True, comment="调用的工具名(JSON)")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     def __repr__(self) -> str:  # pragma: no cover

@@ -4,7 +4,7 @@
 这样日历视图按视口范围拉数据时不会漏掉跨天任务。
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import case, func, or_, select
@@ -19,6 +19,7 @@ from app.models.task import PRIORITIES, STATUSES, Task
 from app.models.user import User
 from app.schemas.task import (
     BatchDeleteIn,
+    BatchRestoreIn,
     BatchUpdateIn,
     TaskCreate,
     TaskOut,
@@ -36,11 +37,13 @@ _PRIORITY_RANK = case(
 )
 
 _SORTABLE = {
+    "title": Task.title,
     "start_time": Task.start_time,
     "end_time": Task.end_time,
     "created_at": Task.created_at,
     "priority": _PRIORITY_RANK,
     "status": Task.status,
+    "category": Category.name,
 }
 
 
@@ -73,17 +76,27 @@ def list_tasks(
     category_id: int | None = Query(None),
     status_value: str | None = Query(None, alias="status"),
     priority: str | None = Query(None),
-    keyword: str | None = Query(None, max_length=100, description="标题或描述模糊搜索"),
+    overdue: bool = Query(False, description="只看已过结束时间且未完成的任务"),
+    keyword: str | None = Query(None, max_length=100, description="标题、地点或描述模糊搜索"),
     page: int = Query(1, ge=1),
     size: int = Query(100, ge=1, le=500),
-    sort_by: str = Query("start_time"),
-    order: str = Query("asc", pattern="^(asc|desc)$"),
+    sort_by: str = Query("start_time", description="排序字段，逗号分隔可组合多级排序，如 priority,category,start_time"),
+    order: str = Query("asc", pattern="^(asc|desc)(,(asc|desc)){0,3}$", description="升序/降序，与 sort_by 对应"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     _validate_filters(status_value, priority)
-    if sort_by not in _SORTABLE:
-        raise ApiError(f"排序字段只支持 {'/'.join(_SORTABLE)}")
+    sort_fields = [part.strip() for part in sort_by.split(",") if part.strip()]
+    orders = [part.strip() for part in order.split(",") if part.strip()]
+    if not sort_fields or len(sort_fields) > 4:
+        raise ApiError("最多支持 4 级组合排序")
+    for field in sort_fields:
+        if field not in _SORTABLE:
+            raise ApiError(f"排序字段只支持 {'/'.join(_SORTABLE)}")
+    if len(orders) == 1:
+        orders = orders * len(sort_fields)
+    elif len(orders) != len(sort_fields):
+        raise ApiError("排序方向与排序字段数量不一致")
 
     conditions = [Task.user_id == current_user.id]
     if start is not None:
@@ -96,20 +109,32 @@ def list_tasks(
         conditions.append(Task.status == status_value)
     if priority:
         conditions.append(Task.priority == priority)
+    if overdue:
+        conditions.append(Task.end_time < datetime.now())
+        conditions.append(Task.status != "已完成")
     if keyword:
         like = f"%{keyword.strip()}%"
-        conditions.append(or_(Task.title.like(like), Task.description.like(like)))
+        conditions.append(
+            or_(Task.title.like(like), Task.description.like(like), Task.location.like(like))
+        )
 
     total = db.scalar(select(func.count()).select_from(Task).where(*conditions)) or 0
 
-    column = _SORTABLE[sort_by]
-    stmt = (
-        select(Task)
-        .where(*conditions)
-        .order_by(column.desc() if order == "desc" else column.asc(), Task.id.desc())
-        .offset((page - 1) * size)
-        .limit(size)
-    )
+    order_clauses = [
+        _SORTABLE[field].desc() if direction == "desc" else _SORTABLE[field].asc()
+        for field, direction in zip(sort_fields, orders)
+    ]
+    # 未显式指定的字段按固定兜底顺序补齐，保证结果稳定且符合直觉
+    if "start_time" not in sort_fields:
+        order_clauses.append(Task.start_time.asc())
+    if "priority" not in sort_fields:
+        order_clauses.append(_PRIORITY_RANK.asc())
+    order_clauses.append(Task.id.desc())
+
+    stmt = select(Task).where(*conditions)
+    if "category" in sort_fields:
+        stmt = stmt.outerjoin(Category, Task.category_id == Category.id)
+    stmt = stmt.order_by(*order_clauses).offset((page - 1) * size).limit(size)
     tasks = db.scalars(stmt).all()
 
     return success(
@@ -159,6 +184,11 @@ def update_task(
 ):
     task = _get_own_task(db, current_user, task_id)
     data = payload.model_dump(exclude_unset=True)
+
+    if "start_time" in data and data["start_time"] is None:
+        raise ApiError("开始时间不能为空")
+    if "end_time" in data and data["end_time"] is None:
+        raise ApiError("结束时间不能为空")
 
     if "category_id" in data:
         _ensure_category(db, current_user, data["category_id"])
@@ -233,7 +263,31 @@ def batch_delete(
     return success({"deleted": len(tasks)}, f"已删除 {len(tasks)} 条任务")
 
 
-@router.patch("/batch-update", summary="批量修改分类 / 优先级 / 状态")
+@router.post("/restore", summary="批量恢复刚删除的任务（撤销）", status_code=status.HTTP_201_CREATED)
+def restore_tasks(
+    payload: BatchRestoreIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    created = []
+    for item in payload.items:
+        _ensure_category(db, current_user, item.category_id)
+        created.append(Task(user_id=current_user.id, **item.model_dump()))
+    try:
+        db.add_all(created)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise ApiError(f"恢复失败：{exc.__class__.__name__}", code=500)
+    for task in created:
+        db.refresh(task)
+    return success(
+        {"restored": len(created), "ids": [task.id for task in created]},
+        f"已恢复 {len(created)} 条任务",
+    )
+
+
+@router.patch("/batch-update", summary="批量修改分类 / 优先级 / 状态 / 顺延时间")
 def batch_update(
     payload: BatchUpdateIn,
     db: Session = Depends(get_db),
@@ -241,7 +295,8 @@ def batch_update(
 ):
     data = payload.model_dump(exclude_unset=True, exclude_none=True)
     data.pop("ids", None)
-    if not data:
+    shift = data.pop("shift_minutes", None)
+    if not data and shift is None:
         raise ApiError("请至少指定要修改的字段")
     if "category_id" in data:
         _ensure_category(db, current_user, data["category_id"])
@@ -252,8 +307,12 @@ def batch_update(
     if not tasks:
         raise NotFoundError("没有找到可修改的任务")
 
+    delta = timedelta(minutes=shift) if shift else None
     for task in tasks:
         for field, value in data.items():
             setattr(task, field, value)
+        if delta:
+            task.start_time = task.start_time + delta
+            task.end_time = task.end_time + delta
     db.commit()
     return success({"updated": len(tasks)}, f"已更新 {len(tasks)} 条任务")

@@ -33,6 +33,7 @@ class Task(Base):
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False, comment="任务标题")
     description: Mapped[str | None] = mapped_column(Text, nullable=True, comment="详细描述")
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True, comment="地点")
     start_time: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment="开始时间")
     end_time: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment="结束时间")
     priority: Mapped[str] = mapped_column(String(10), nullable=False, default="中")

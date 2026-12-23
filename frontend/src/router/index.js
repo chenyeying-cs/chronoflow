@@ -46,6 +46,24 @@ const routes = [
         name: 'Assistant',
         component: () => import('@/views/Assistant.vue'),
         meta: { title: '智能助手' }
+      },
+      {
+        path: 'completed',
+        name: 'Completed',
+        component: () => import('@/views/Completed.vue'),
+        meta: { title: '已完成' }
+      },
+      {
+        path: 'statistics',
+        name: 'Statistics',
+        component: () => import('@/views/Statistics.vue'),
+        meta: { title: '数据统计' }
+      },
+      {
+        path: 'settings',
+        name: 'Settings',
+        component: () => import('@/views/Settings.vue'),
+        meta: { title: '设置' }
       }
     ]
   },

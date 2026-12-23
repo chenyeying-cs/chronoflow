@@ -7,13 +7,15 @@
 - /agent/extract/save  用户确认后批量入库
 """
 
+import json
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.agent.assistant import ensure_llm_ready, run_chat
+from app.agent.assistant import ensure_llm_ready, run_chat, run_chat_stream
 from app.agent.extractor import extract_tasks
 from app.api.deps import get_current_user
 from app.core.config import settings
@@ -49,6 +51,26 @@ def chat(
     return success(result)
 
 
+@router.post("/chat/stream", summary="自然语言任务查询（SSE 流式输出）", response_model=None)
+def chat_stream(
+    payload: ChatIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    message = payload.message.strip()
+    ensure_llm_ready()
+
+    def events():
+        for event, data in run_chat_stream(db, current_user, message):
+            yield f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.get("/history", summary="获取对话历史", response_model=None)
 def history(
     limit: int = Query(50, ge=1, le=200),
@@ -61,12 +83,23 @@ def history(
         .order_by(ChatMessage.id.desc())
         .limit(limit)
     ).all()
-    items = [
-        ChatMessageOut(
-            id=row.id, role=row.role, content=row.content, created_at=row.created_at
-        ).model_dump(mode="json")
-        for row in reversed(rows)
-    ]
+    items = []
+    for row in reversed(rows):
+        try:
+            tasks = json.loads(row.tasks_json) if row.tasks_json else []
+            tool_calls = json.loads(row.tool_calls_json) if row.tool_calls_json else []
+        except (TypeError, ValueError):
+            tasks, tool_calls = [], []
+        items.append(
+            ChatMessageOut(
+                id=row.id,
+                role=row.role,
+                content=row.content,
+                tasks=tasks if isinstance(tasks, list) else [],
+                tool_calls=tool_calls if isinstance(tool_calls, list) else [],
+                created_at=row.created_at,
+            ).model_dump(mode="json")
+        )
     return success({"items": items})
 
 
@@ -105,14 +138,17 @@ def save_extracted(
 
     created = []
     for item in payload.tasks:
+        title = item.title.strip()[:200]
+        if not title:
+            raise ApiError("任务标题不能为空")
         try:
             start = datetime.fromisoformat(item.start_time.replace(" ", "T"))
             end = datetime.fromisoformat(item.end_time.replace(" ", "T"))
         except ValueError:
-            raise ApiError(f"任务「{item.title}」的时间格式不正确")
+            raise ApiError(f"任务「{title}」的时间格式不正确")
 
         if end < start:
-            raise ApiError(f"任务「{item.title}」的结束时间早于开始时间")
+            raise ApiError(f"任务「{title}」的结束时间早于开始时间")
         if end == start:
             end = start.replace(microsecond=0) + timedelta(hours=1)
 
@@ -120,8 +156,9 @@ def save_extracted(
         task = Task(
             user_id=current_user.id,
             category_id=category_id,
-            title=item.title.strip()[:200],
+            title=title,
             description=item.description,
+            location=(item.location or "").strip()[:200] or None,
             start_time=start,
             end_time=end,
             priority=item.priority if item.priority in ("高", "中", "低") else "中",

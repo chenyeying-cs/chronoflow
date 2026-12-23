@@ -4,32 +4,7 @@
 
 **技术栈**：FastAPI · SQLAlchemy 2.0 · MySQL 8.0 · Vue 3 · Vite · Element Plus · LangChain
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.168-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1?logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![LangChain](https://img.shields.io/badge/LangChain-0.3-1c3c3c)](https://www.langchain.com/)
-
 ---
-
-## 功能一览
-
-| 模块 | 能力 |
-| --- | --- |
-| 日历视图 | 日 / 周 / 月三视图切换，分类着色，点击空白新建，拖拽改期（失败自动回滚），月视图任务数角标 |
-| 任务管理 | 增删改查、标记完成、批量删除、批量改分类与优先级、关键词搜索、多条件筛选与排序、分页 |
-| 分类体系 | 内置 4 个分类，支持自定义增删改与颜色标识，删除分类不删任务 |
-| 智能问答 | 自然语言查询任务（时间 / 分类 / 状态 / 优先级），工具调用可追溯，支持多轮追问，结果卡片可跳转日历 |
-| 文本抽取 | 粘贴会议纪要 / 通知，自动拆成多条任务，可编辑确认后一键入库 |
-| 系统基础 | 注册登录、JWT 鉴权、数据按用户隔离、统一响应格式、全局异常处理 |
-
-## 文档
-
-| 文档 | 内容 |
-| --- | --- |
-| [实践设计文档](docs/实践设计文档.md) | 提交用主文档：需求分析、架构图、ER 图、流程图、智能体设计、CodeBuddy 应用、部署、总结 |
-| [需求分析与系统设计](docs/需求分析与系统设计.md) | 开发期详版设计，含接口清单与验收对照 |
-| [启动指南](docs/启动指南.md) | 一页版启动步骤与故障排查 |
-| [演示脚本](docs/演示脚本.md) | 8 分钟验收演示流程与讲解词 |
 
 ## 目录结构
 
@@ -38,12 +13,11 @@ schedule-system/
 ├── backend/            FastAPI 后端
 │   ├── app/
 │   │   ├── core/       配置 / 数据库 / 安全 / 异常
-│   │   ├── models/     四张表的 ORM 定义
+│   │   ├── models/     三张表的 ORM 定义
 │   │   ├── schemas/    请求与响应模型
 │   │   ├── api/        依赖注入与路由
-│   │   ├── agent/      智能体：工具 / 查询 Agent / 文本抽取
 │   │   └── main.py     应用入口
-│   ├── tests/          冒烟测试（22 项）
+│   ├── tests/          冒烟测试
 │   ├── requirements.txt
 │   └── .env.example    配置模板，复制为 .env 后修改
 ├── frontend/           Vue3 前端
@@ -55,7 +29,8 @@ schedule-system/
 ├── sql/
 │   ├── schema.sql      建库建表（可重复执行）
 │   └── seed.sql        演示数据（14 条任务）
-└── docs/               设计文档、启动指南、演示脚本
+└── docs/
+    └── 需求分析与系统设计.md
 ```
 
 ## 环境要求

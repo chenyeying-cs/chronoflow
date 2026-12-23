@@ -1,4 +1,4 @@
-# 智能日程管理系统（Schedule System）
+# Chronoflow智能日程管理系统（Chronoflow Schedule System）
 
 前后端分离的日程管理系统，含自然语言查询与文本任务抽取两个智能体。
 

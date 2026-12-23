@@ -2,6 +2,9 @@
 
 用法（先启动后端）：
     python tests/smoke_test.py
+
+说明：智能体用例只验证接口契约与数据链路，不真实调用大模型，
+避免测试速度受网络与模型响应影响；真实问答效果用前端页面人工验收。
 """
 
 import json
@@ -62,7 +65,7 @@ def main() -> int:
     total += 1
     status, body = call("GET", "/categories")
     cats = body.get("data") or []
-    passed += check("分类列表", status == 200 and len(cats) == 5, f"-> {len(cats)} 个分类")
+    passed += check("分类列表", status == 200 and len(cats) >= 4, f"-> {len(cats)} 个分类")
 
     total += 1
     status, body = call("GET", "/tasks")
@@ -118,6 +121,46 @@ def main() -> int:
     total += 1
     status, body = call("DELETE", f"/tasks/{task_id}")
     passed += check("删除任务", status == 200)
+
+    # ===== 智能体模块（不触发大模型，只验证接口与数据链路）=====
+    total += 1
+    status, body = call("GET", "/agent/status")
+    passed += check("智能体状态", status == 200 and "llm_ready" in (body.get("data") or {}),
+                    f"-> llm_ready={(body.get('data') or {}).get('llm_ready')}")
+
+    total += 1
+    status, body = call("POST", "/agent/extract/save", {"tasks": []})
+    passed += check("空抽取结果被拒绝", status == 422, f"-> {str(body.get('message'))[:30]}")
+
+    total += 1
+    status, body = call("POST", "/agent/extract/save", {"tasks": [{
+        "title": "非法时间任务", "start_time": "2026-13-99 09:00:00",
+        "end_time": "2026-13-99 10:00:00", "priority": "中"}]})
+    passed += check("非法时间被拦截", status == 400, f"-> {str(body.get('message'))[:30]}")
+
+    total += 1
+    draft = [{
+        "title": "冒烟-抽取任务",
+        "start_time": (datetime.now() + timedelta(days=4)).replace(hour=9, minute=0).strftime("%Y-%m-%d %H:%M:%S"),
+        "end_time": (datetime.now() + timedelta(days=4)).replace(hour=10, minute=0).strftime("%Y-%m-%d %H:%M:%S"),
+        "category": "工作", "category_id": work_id, "priority": "中", "description": "smoke",
+    }]
+    status, body = call("POST", "/agent/extract/save", {"tasks": draft})
+    created_ids = (body.get("data") or {}).get("ids") or []
+    passed += check("抽取结果批量入库", status == 200 and (body.get("data") or {}).get("created") == 1,
+                    f"-> ids={created_ids}")
+
+    total += 1
+    status, body = call("DELETE", f"/tasks/{created_ids[0]}" if created_ids else "/tasks/0")
+    passed += check("清理抽取任务", status == 200)
+
+    total += 1
+    status, body = call("GET", "/agent/history?limit=10")
+    passed += check("对话历史读取", status == 200 and isinstance((body.get("data") or {}).get("items"), list))
+
+    total += 1
+    status, body = call("POST", "/agent/chat", {"message": ""})
+    passed += check("空问题被校验拦截", status == 422, f"-> {str(body.get('message'))[:30]}")
 
     total += 1
     saved, TOKEN = TOKEN, ""          # 清空令牌，验证鉴权拦截

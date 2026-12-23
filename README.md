@@ -1,6 +1,6 @@
 # 智能日程管理系统（Schedule System）
 
-管理信息系统专业实践周作业。前后端分离的日程管理系统，含自然语言查询与文本任务抽取两个智能体。
+前后端分离的日程管理系统，含自然语言查询与文本任务抽取两个智能体。
 
 **技术栈**：FastAPI · SQLAlchemy 2.0 · MySQL 8.0 · Vue 3 · Vite · Element Plus · LangChain
 

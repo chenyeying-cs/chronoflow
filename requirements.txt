@@ -1,0 +1,7 @@
+# 依赖清单入口
+# 后端全部依赖的真实定义在 backend/requirements.txt（含版本号），本文件转引之，
+# 便于在仓库根目录直接执行：pip install -r requirements.txt
+#
+# 另：前端依赖见 frontend/package.json，执行 npm install 即可；
+#     环境变量模板见 backend/.env.example，复制为 backend/.env 后按说明修改。
+-r backend/requirements.txt

@@ -1,76 +1,86 @@
-# Chronoflow智能日程管理系统（Chronoflow Schedule System）
+# ChronoFlow
 
-前后端分离的日程管理系统，含自然语言查询与文本任务抽取两个智能体。
+> AI 驱动的智能日程管理系统：用一句话建任务，用一句话查日程。
 
-**技术栈**：FastAPI · SQLAlchemy 2.0 · MySQL 8.0 · Vue 3 · Vite · Element Plus · LangChain
+[![License](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.168-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1?logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![LangChain](https://img.shields.io/badge/LangChain-0.3-1c3c3c)](https://www.langchain.com/)
+[![DeepSeek](https://img.shields.io/badge/LLM-DeepSeek-4D6BFE)](https://www.deepseek.com/)
 
----
+ChronoFlow 是一套前后端分离的日程管理系统。它把大模型放在数据库之上，充当一层意图翻译器：把自然语言翻成结构化查询，把会议纪要翻成结构化任务。日历、任务、分类这些常规能力做扎实，自然语言入口做成真正可用的功能，而不是演示按钮。
 
-## 目录结构
+## 核心能力
+
+| 模块 | 能力 |
+| --- | --- |
+| 日历视图 | 日 / 周 / 月三视图，分类着色，点击空白新建，拖拽改期（失败自动回滚），月视图任务数角标 |
+| 任务管理 | 增删改查、标记完成、批量删除、批量改分类与优先级、关键词搜索、多条件筛选与排序、分页 |
+| 分类体系 | 内置四个分类，支持自定义增删改与颜色标识；删除分类不连带删除任务 |
+| 智能问答 | 工具调用型 Agent 解析时间、分类、状态、优先级意图，返回自然语言总结与可点击任务卡片，支持多轮追问 |
+| 文本抽取 | 粘贴会议纪要或通知，自动拆成多条带起止时间、分类、优先级的任务草稿，人工确认后批量入库 |
+| 系统基础 | 注册登录、JWT 鉴权、数据按用户隔离、统一响应体、全局异常处理 |
+
+## 架构
 
 ```
-schedule-system/
-├── backend/            FastAPI 后端
-│   ├── app/
-│   │   ├── core/       配置 / 数据库 / 安全 / 异常
-│   │   ├── models/     三张表的 ORM 定义
-│   │   ├── schemas/    请求与响应模型
-│   │   ├── api/        依赖注入与路由
-│   │   └── main.py     应用入口
-│   ├── tests/          冒烟测试
-│   ├── requirements.txt
-│   └── .env.example    配置模板，复制为 .env 后修改
-├── frontend/           Vue3 前端
-│   └── src/
-│       ├── api/        axios 封装与接口函数
-│       ├── stores/     Pinia 状态
-│       ├── views/      页面
-│       └── router/     路由与守卫
-├── sql/
-│   ├── schema.sql      建库建表（可重复执行）
-│   └── seed.sql        演示数据（14 条任务）
-└── docs/
-    └── 需求分析与系统设计.md
+浏览器 (Vue 3 + Element Plus + Pinia)
+        │  Axios + JWT
+        ▼
+FastAPI  ──  /auth  /categories  /tasks  /agent
+        │
+        ├─ LangChain AgentExecutor ── 4 个工具（查任务 / 数任务 / 列分类 / 建任务）
+        ├─ 抽取器（Prompt + JSON 强约束）
+        ▼
+MySQL 8.0（users / categories / tasks / chat_messages）
+        │
+        └─ DeepSeek Chat API（OpenAI 兼容协议，可替换）
 ```
 
-## 环境要求
+设计要点：
 
-| 依赖 | 版本 | 本机现状 |
-| --- | --- | --- |
-| Python | 3.10+，建议 3.12 | 3.12.5（`py -3.12`） |
-| Node.js | 18+，建议 22 | 22.14.0，装在 `D:\nodejs` |
-| MySQL | 8.0+ | 8.0.19，root / 123456 |
+- **工具边界清晰**。四个查询工具在构造时闭包绑定当前用户，模型无法通过参数越权读取他人数据。
+- **时间语义统一**。日历取数采用重叠语义（`end_time >= 起点 AND start_time <= 终点`），跨天任务不会在两个视口交界处消失；前后端与工具层口径一致。
+- **失败路径有出口**。拖拽改期先乐观更新、失败回滚；大模型未配置 Key 时返回 503 且不影响其余功能；模型输出无法解析时转 502 友好提示。
+- **数据完整性靠数据库**。外键 `ON DELETE CASCADE / SET NULL` 表达"删用户连带、删分类不删任务"，时间倒挂由 `CHECK` 兜底。
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 后端 | Python 3.12 · FastAPI · SQLAlchemy 2.0 · Pydantic v2 · PyJWT |
+| 数据库 | MySQL 8.0（InnoDB · utf8mb4） |
+| 前端 | Vue 3 · Vite · Element Plus · Pinia · Vue Router · FullCalendar 6 |
+| 智能体 | LangChain 0.3 Tool-Calling Agent · DeepSeek Chat API |
 
 ## 快速开始
 
-### 1. 导入数据库
+环境要求：Python 3.10+、Node.js 18+、MySQL 8.0.16+（需支持 CHECK 约束）。
 
-```powershell
-mysql -u root -p < sql/schema.sql
-mysql -u root -p < sql/seed.sql
+**1. 导入数据库**
+
+```bash
+mysql -u root -p < sql/schedule_db.sql
 ```
 
-执行完成后应有 `users`、`categories`、`tasks` 三张表，`demo` 账号带 5 个分类（工作、学习、考试、个人、其他）、14 条任务。
+脚本会建库建表并写入演示数据（5 个分类、35 条任务、对话记录若干）。
 
-### 2. 启动后端
+**2. 启动后端**
 
-双击项目根目录的 `start-backend.bat`，或在命令行执行：
-
-```powershell
+```bash
 cd backend
-.\.venv\Scripts\Activate.ps1        # 首次：py -3.12 -m venv .venv
-pip install -r requirements.txt
-python run.py
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+.venv/Scripts/python.exe run.py
 ```
 
-- 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/health>
+接口文档 <http://127.0.0.1:8000/docs>，健康检查 <http://127.0.0.1:8000/api/health>。
 
-### 3. 启动前端
+**3. 启动前端**
 
-双击 `start-frontend.bat`，或执行：
-
-```powershell
+```bash
 cd frontend
 npm install
 npm run dev
@@ -78,44 +88,73 @@ npm run dev
 
 打开 <http://127.0.0.1:5173>，演示账号 `demo / 123456`。
 
-### 4. 跑冒烟测试
+Windows 下也可直接双击 `start-backend.bat`、`start-frontend.bat`，脚本会检测端口占用并自动打开浏览器。
 
-```powershell
-backend\.venv\Scripts\python.exe backend\tests\smoke_test.py
-```
+## 配置
 
-预期输出 `通过 15/15`。
+后端可变配置集中在 `backend/.env`，模板见 `backend/.env.example`。
 
-## 配置说明
-
-后端所有可变配置集中在 `backend/.env`：
-
-| 变量 | 含义 |
+| 变量 | 说明 |
 | --- | --- |
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | MySQL 连接信息 |
 | `SECRET_KEY` | JWT 签名密钥，部署时务必更换 |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 令牌有效期，默认 7 天 |
-| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 大模型接口，Day 4 使用 |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 大模型接入，兼容任意 OpenAI 协议服务 |
 | `CORS_ORIGINS` | 允许的前端来源 |
 
-前端通过 Vite 代理访问后端（`vite.config.js` 中 `/api` → `http://127.0.0.1:8000`），因此无需处理跨域；生产部署时由 Nginx 反向代理。
+未配置 `LLM_API_KEY` 时，除智能体外的功能全部可用，智能体会明确提示未配置。
 
-## 已完成进度
+## 接口概览
 
-| 天 | 内容 | 状态 |
-| --- | --- | --- |
-| Day 1 | 需求文档、数据库、后端接口、前端骨架 | 已完成 |
-| Day 2 | 日 / 周 / 月视图与拖拽改期 | 已完成 |
-| Day 3 | 列表视图、批量操作、分类管理 | 已完成 |
-| Day 4 | 查询智能体、抽取智能体 | 已完成 |
-| Day 5 | 测试、文档、演示 | 已完成 |
+| 分组 | 接口 |
+| --- | --- |
+| 认证 | `POST /api/auth/register`、`POST /api/auth/login`、`GET /api/auth/me` |
+| 分类 | `GET/POST /api/categories`、`PUT/DELETE /api/categories/{id}` |
+| 任务 | `GET/POST /api/tasks`、`GET/PUT/DELETE /api/tasks/{id}`、`PATCH /api/tasks/{id}/complete`、`POST /api/tasks/batch-delete`、`PATCH /api/tasks/batch-update` |
+| 智能体 | `GET /api/agent/status`、`POST /api/agent/chat`、`GET/DELETE /api/agent/history`、`POST /api/agent/extract`、`POST /api/agent/extract/save` |
 
-## 常见问题
+统一响应格式 `{ "code": 0, "message": "ok", "data": ... }`。
 
-**接口返回 `???` 乱码**：检查 `DB_NAME` 连接串是否带 `charset=utf8mb4`，建库字符集是否为 `utf8mb4`。
+## 项目结构
 
-**前端提示「无法连接后端服务」**：后端未启动，或端口不是 8000，与 `vite.config.js` 的代理目标保持一致。
+```
+chronoflow/
+├── backend/
+│   ├── app/
+│   │   ├── core/       配置、数据库、安全、异常
+│   │   ├── models/     四张表的 ORM 定义
+│   │   ├── schemas/    Pydantic 模型
+│   │   ├── api/        依赖注入与路由
+│   │   ├── agent/      工具、查询智能体、文本抽取器
+│   │   └── main.py
+│   ├── tests/          冒烟测试
+│   └── requirements.txt
+├── frontend/
+│   └── src/
+│       ├── api/        Axios 封装
+│       ├── stores/     Pinia
+│       ├── views/      页面
+│       └── router/     路由与守卫
+├── sql/
+│   ├── schedule_db.sql 建库、建表、约束、索引与演示数据
+│   └── schema.sql      纯结构版
+└── docs/               设计文档与启动指南
+```
 
-**登录返回 401**：`seed.sql` 中的密码哈希对应 `123456`，若手动改过密码请重新注册账号。
+## 测试
 
-**删除分类报外键错误**：需确认 `fk_task_category` 为 `ON DELETE SET NULL`，重新执行 `schema.sql` 即可。
+```bash
+backend/.venv/Scripts/python.exe backend/tests/smoke_test.py
+```
+
+覆盖认证、分类、任务、智能体四组共 22 项接口用例，含时间倒挂拦截、越权拦截、抽取入库与历史读取。
+
+## 已知边界
+
+- 日历按月/周整体拉取，数据量大时应改为窗口化加载与前端缓存。
+- 抽取对"月底前""隔天"一类的模糊表达仍有偏差，可通过示例库或用户修正回流改进。
+- 尚未实现任务共享、日历订阅（ICS 导出）与回答流式输出。
+
+## License
+
+[MIT](LICENSE)
